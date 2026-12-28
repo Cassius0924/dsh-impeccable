@@ -183,6 +183,15 @@ test('Host 插件集成测试: SkillProvider + 斜杠命令 + 双阶段守卫 + 
     assert.equal(ovJson.projectRoot, tmpWs)
     assert.equal(ovJson.artifacts.hasProductMd, true)
 
+    // DSH 0.4 workspaces carry no flat path; the directory comes from the default environment.
+    mockCtx.workspaceRegistry.list = () => [{ id: 'ws-1', title: 'Test WS', defaultEnvironmentId: 'env-1' }]
+    mockCtx.workspaceRegistry.environments = { mainDirectory: id => (id === 'env-1' ? tmpWs : '') }
+    const ovResp04 = await overviewRoute.fetch(
+      new Request('http://dsh.local/api/dsh-impeccable/overview?sessionId=session-test-1&doctor=0'),
+    )
+    const ovJson04 = await ovResp04.json()
+    assert.equal(ovJson04.workspaces[0].path, tmpWs)
+
     // 保存与读取 DESIGN.md
     const artifactRoute = registeredRoutes.get('/api/dsh-impeccable/artifact')
     const saveResp = await artifactRoute.fetch(

@@ -87,7 +87,18 @@ interface WorkingDirectoryFace {
 }
 
 interface WorkspaceRegistryFace {
-  list(): Array<{ id: string; title: string; path: string }>
+  list(): Array<{ id: string; title: string; path?: string; defaultEnvironmentId?: string }>
+  environments?: { mainDirectory(id: string): string }
+}
+
+/** DSH 0.4 drops the flat path: a workspace's directory lives in its default environment. */
+function workspacePath(registry: WorkspaceRegistryFace, workspace: { path?: string; defaultEnvironmentId?: string }): string {
+  if (typeof workspace.path === 'string') return workspace.path
+  try {
+    return workspace.defaultEnvironmentId === undefined ? '' : registry.environments?.mainDirectory(workspace.defaultEnvironmentId) ?? ''
+  } catch {
+    return ''
+  }
 }
 
 interface AgentsFace {
@@ -165,7 +176,8 @@ async function resolveAgentWorkspace(ctx: Context, agent: AgentFace | undefined,
   if (registry) {
     try {
       const first = registry.list()[0]
-      if (first?.path && existsSync(first.path)) return first.path
+      const firstPath = first === undefined ? '' : workspacePath(registry, first)
+      if (firstPath && existsSync(firstPath)) return firstPath
     } catch { /* fallback */ }
   }
   return process.cwd()
@@ -175,7 +187,9 @@ function listKnownWorkspaces(ctx: Context): Array<{ id: string; title: string; p
   const registry = getService<WorkspaceRegistryFace>(ctx, 'workspaceRegistry')
   if (!registry) return []
   try {
-    return registry.list().map(w => ({ id: w.id, title: w.title, path: w.path }))
+    return registry.list()
+      .map(w => ({ id: w.id, title: w.title, path: workspacePath(registry, w) }))
+      .filter(w => w.path !== '')
   } catch {
     return []
   }
